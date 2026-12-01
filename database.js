@@ -35,6 +35,18 @@ function normalizeIntegerResults(result) {
   return result;
 }
 
+function normalizeConnectionString(connectionString) {
+  if (typeof connectionString !== 'string' || !connectionString.trim()) {
+    throw new Error('DATABASE_URL must be configured for the PostgreSQL database.');
+  }
+  let normalized = connectionString.trim();
+  const first = normalized[0];
+  if ((first === '"' || first === "'") && normalized[normalized.length - 1] === first) {
+    normalized = normalized.slice(1, -1).trim();
+  }
+  return normalized;
+}
+
 function createDatabaseAdapter({ query, withTransaction, close }) {
   const transactionContext = new AsyncLocalStorage();
 
@@ -70,8 +82,7 @@ function createDatabaseAdapter({ query, withTransaction, close }) {
 }
 
 function createDatabase(connectionString = process.env.DATABASE_URL) {
-  if (!connectionString) throw new Error('DATABASE_URL must be configured for the PostgreSQL database.');
-  const pool = new Pool({ connectionString, max: 5 });
+  const pool = new Pool({ connectionString: normalizeConnectionString(connectionString), max: 5 });
   pool.on('error', error => {
     console.error(`Idle PostgreSQL connection error (code=${error.code || 'UNKNOWN'}).`);
   });
@@ -266,5 +277,6 @@ module.exports = {
   createDatabase,
   createDatabaseAdapter,
   initializeDatabase,
+  normalizeConnectionString,
   PLAN_SEEDS
 };
